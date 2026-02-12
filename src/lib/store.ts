@@ -1,13 +1,16 @@
 "use client";
 
 import { create } from "zustand";
-import { FoodResult, Phase } from "./types";
+import { FoodItem, FoodResult, Phase } from "./types";
 import { FOODS } from "./foods";
 
 interface GameState {
   nickname: string;
   phase: Phase;
   currentCardIndex: number;
+  // Active food list (FOODS for main, niche items for drilldown)
+  activeFoodList: FoodItem[];
+  isDrilldown: boolean;
   // Phase 1 results
   lovedIds: number[];
   hatedIds: number[];
@@ -20,6 +23,8 @@ interface GameState {
   battlePairs: [number, number][];
   currentBattleIndex: number;
   battleRounds: number;
+  // Track drilldown IDs for scoped battle
+  drilldownNewIds: number[];
 
   // Actions
   setNickname: (name: string) => void;
@@ -31,6 +36,7 @@ interface GameState {
   initBattle: () => void;
   battleWin: (winnerId: number, loserId: number) => void;
   nextBattle: () => void;
+  startDrilldown: (items: FoodItem[]) => void;
   reset: () => void;
 }
 
@@ -38,6 +44,8 @@ export const useGameStore = create<GameState>((set, get) => ({
   nickname: "",
   phase: "top",
   currentCardIndex: 0,
+  activeFoodList: FOODS,
+  isDrilldown: false,
   lovedIds: [],
   hatedIds: [],
   contextPendingLoved: [],
@@ -46,6 +54,7 @@ export const useGameStore = create<GameState>((set, get) => ({
   battlePairs: [],
   currentBattleIndex: 0,
   battleRounds: 0,
+  drilldownNewIds: [],
 
   setNickname: (name) => set({ nickname: name }),
 
@@ -64,7 +73,8 @@ export const useGameStore = create<GameState>((set, get) => ({
     })),
 
   setContext: (id, context) => {
-    const food = FOODS.find((f) => f.id === id);
+    const { activeFoodList, isDrilldown } = get();
+    const food = activeFoodList.find((f) => f.id === id);
     if (!food) return;
 
     let x = 0;
@@ -88,6 +98,7 @@ export const useGameStore = create<GameState>((set, get) => ({
       preference: isLove ? "love" : "hate",
       context,
       rating: isLove ? 50 : 0,
+      isNiche: isDrilldown,
     };
 
     set((s) => ({
@@ -101,15 +112,19 @@ export const useGameStore = create<GameState>((set, get) => ({
     set((s) => ({ currentCardIndex: s.currentCardIndex + 1 })),
 
   initBattle: () => {
-    const { results } = get();
-    const loved = results.filter((r) => r.preference === "love");
+    const { results, isDrilldown, drilldownNewIds } = get();
+
+    // In drilldown, only battle the newly added loved items
+    const loved = isDrilldown
+      ? results.filter(
+          (r) => r.preference === "love" && drilldownNewIds.includes(r.id)
+        )
+      : results.filter((r) => r.preference === "love");
+
     if (loved.length < 2) {
       set({ phase: "result", battlePairs: [], currentBattleIndex: 0 });
       return;
     }
-    // Generate random pairs (up to 10 rounds)
-    const pairs: [number, number][] = [];
-    const maxRounds = Math.min(10, Math.floor((loved.length * (loved.length - 1)) / 2));
 
     const allPairs: [number, number][] = [];
     for (let i = 0; i < loved.length; i++) {
@@ -124,7 +139,8 @@ export const useGameStore = create<GameState>((set, get) => ({
       [allPairs[i], allPairs[j]] = [allPairs[j], allPairs[i]];
     }
 
-    pairs.push(...allPairs.slice(0, maxRounds));
+    const maxRounds = Math.min(10, allPairs.length);
+    const pairs = allPairs.slice(0, maxRounds);
 
     set({
       battlePairs: pairs,
@@ -141,14 +157,12 @@ export const useGameStore = create<GameState>((set, get) => ({
       const loser = results.find((r) => r.id === loserId);
 
       if (winner && loser) {
-        // Simplified Elo
-        const gain = Math.floor(10 + Math.random() * 11); // 10-20
-        const loss = Math.floor(10 + Math.random() * 6); // 10-15
+        const gain = Math.floor(10 + Math.random() * 11);
+        const loss = Math.floor(10 + Math.random() * 6);
 
         winner.rating = Math.min(100, winner.rating + gain);
         loser.rating = Math.max(10, loser.rating - loss);
 
-        // Update Y position based on rating
         winner.y = Math.min(100, 20 + (winner.rating / 100) * 80);
         loser.y = Math.max(10, 20 + (loser.rating / 100) * 80);
       }
@@ -166,11 +180,27 @@ export const useGameStore = create<GameState>((set, get) => ({
       return { currentBattleIndex: next };
     }),
 
+  startDrilldown: (items) =>
+    set({
+      activeFoodList: items,
+      isDrilldown: true,
+      currentCardIndex: 0,
+      contextPendingLoved: [],
+      contextPendingHated: [],
+      battlePairs: [],
+      currentBattleIndex: 0,
+      battleRounds: 0,
+      drilldownNewIds: items.map((i) => i.id),
+      phase: "swipe",
+    }),
+
   reset: () =>
     set({
       nickname: "",
       phase: "top",
       currentCardIndex: 0,
+      activeFoodList: FOODS,
+      isDrilldown: false,
       lovedIds: [],
       hatedIds: [],
       contextPendingLoved: [],
@@ -179,5 +209,6 @@ export const useGameStore = create<GameState>((set, get) => ({
       battlePairs: [],
       currentBattleIndex: 0,
       battleRounds: 0,
+      drilldownNewIds: [],
     }),
 }));

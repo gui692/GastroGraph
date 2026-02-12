@@ -7,6 +7,7 @@ import SwipeScreen from "@/components/SwipeScreen";
 import ContextScreen from "@/components/ContextScreen";
 import BattleScreen from "@/components/BattleScreen";
 import ResultScreen from "@/components/ResultScreen";
+import DrilldownScreen from "@/components/DrilldownScreen";
 
 export default function Home() {
   const phase = useGameStore((s) => s.phase);
@@ -19,6 +20,7 @@ export default function Home() {
         {phase === "context" && <ContextScreen key="context" />}
         {phase === "battle" && <BattleScreen key="battle" />}
         {phase === "result" && <ResultScreen key="result" />}
+        {phase === "drilldown" && <DrilldownScreen key="drilldown" />}
       </AnimatePresence>
     </main>
   );

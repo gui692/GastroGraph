@@ -9,7 +9,6 @@ import {
   PanInfo,
 } from "framer-motion";
 import { useGameStore } from "@/lib/store";
-import { FOODS } from "@/lib/foods";
 
 const SWIPE_THRESHOLD = 80;
 
@@ -75,6 +74,8 @@ function SwipeCard({
 export default function SwipeScreen() {
   const {
     currentCardIndex,
+    activeFoodList,
+    isDrilldown,
     swipeLove,
     swipeHate,
     nextCard,
@@ -82,8 +83,8 @@ export default function SwipeScreen() {
   } = useGameStore();
   const [exiting, setExiting] = useState(false);
 
-  const food = FOODS[currentCardIndex];
-  const remaining = FOODS.length - currentCardIndex;
+  const food = activeFoodList[currentCardIndex];
+  const remaining = activeFoodList.length - currentCardIndex;
 
   const handleSwipe = useCallback(
     (dir: "left" | "right") => {
@@ -100,12 +101,12 @@ export default function SwipeScreen() {
         nextCard();
         setExiting(false);
 
-        if (currentCardIndex + 1 >= FOODS.length) {
+        if (currentCardIndex + 1 >= activeFoodList.length) {
           setPhase("context");
         }
       }, 100);
     },
-    [exiting, food, swipeLove, swipeHate, nextCard, currentCardIndex, setPhase]
+    [exiting, food, swipeLove, swipeHate, nextCard, currentCardIndex, activeFoodList.length, setPhase]
   );
 
   if (!food) {
@@ -123,10 +124,10 @@ export default function SwipeScreen() {
       {/* Header */}
       <div className="absolute top-8 w-full px-6 flex justify-between items-center">
         <span className="text-sm font-bold text-gray-400">
-          仕分けタイム！
+          {isDrilldown ? "深掘りタイム！" : "仕分けタイム！"}
         </span>
         <span className="text-sm font-bold text-gray-400">
-          {remaining} / {FOODS.length}
+          {remaining} / {activeFoodList.length}
         </span>
       </div>
 
@@ -137,7 +138,7 @@ export default function SwipeScreen() {
             className="h-full bg-love rounded-full"
             initial={{ width: 0 }}
             animate={{
-              width: `${((currentCardIndex) / FOODS.length) * 100}%`,
+              width: `${(currentCardIndex / activeFoodList.length) * 100}%`,
             }}
             transition={{ duration: 0.3 }}
           />
@@ -147,13 +148,13 @@ export default function SwipeScreen() {
       {/* Card stack */}
       <div className="relative w-72 h-96">
         {/* Background card */}
-        {currentCardIndex + 1 < FOODS.length && (
+        {currentCardIndex + 1 < activeFoodList.length && (
           <div className="card-food absolute w-72 h-96 flex flex-col items-center justify-center opacity-40 scale-95">
             <span className="text-7xl mb-6">
-              {FOODS[currentCardIndex + 1].emoji}
+              {activeFoodList[currentCardIndex + 1].emoji}
             </span>
             <span className="text-lg font-bold text-gray-400">
-              {FOODS[currentCardIndex + 1].name}
+              {activeFoodList[currentCardIndex + 1].name}
             </span>
           </div>
         )}

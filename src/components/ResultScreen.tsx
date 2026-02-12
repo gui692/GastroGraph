@@ -25,7 +25,7 @@ function toSvgCoord(val: number, axis: "x" | "y"): number {
 }
 
 export default function ResultScreen() {
-  const { nickname, results, reset } = useGameStore();
+  const { nickname, results, reset, setPhase } = useGameStore();
   const graphRef = useRef<SVGSVGElement>(null);
 
   const handleDownload = useCallback(() => {
@@ -214,7 +214,7 @@ export default function ResultScreen() {
               <motion.text
                 x={toSvgCoord(r.x, "x")}
                 y={toSvgCoord(r.y, "y")}
-                fontSize={20}
+                fontSize={r.isNiche ? 14 : 20}
                 textAnchor="middle"
                 dominantBaseline="central"
                 initial={{ opacity: 0, scale: 0 }}
@@ -224,6 +224,21 @@ export default function ResultScreen() {
               >
                 {r.emoji}
               </motion.text>
+              {r.isNiche && (
+                <motion.text
+                  x={toSvgCoord(r.x, "x")}
+                  y={toSvgCoord(r.y, "y") + 12}
+                  fontSize={6}
+                  textAnchor="middle"
+                  fill="#666"
+                  fontWeight={700}
+                  initial={{ opacity: 0 }}
+                  animate={{ opacity: 1 }}
+                  transition={{ delay: 0.4 + i * 0.05 }}
+                >
+                  {r.name}
+                </motion.text>
+              )}
             </g>
           ))}
         </svg>
@@ -231,19 +246,39 @@ export default function ResultScreen() {
 
       {/* Legend */}
       <div className="mt-4 flex flex-wrap justify-center gap-3 text-xs">
-        {results.map((r) => (
-          <span
-            key={r.id}
-            className={`px-2 py-1 rounded-full font-bold ${
-              r.preference === "love"
-                ? "bg-red-50 text-love-deep"
-                : "bg-gray-100 text-hate"
-            }`}
-          >
-            {r.emoji} {r.name}
-          </span>
-        ))}
+        {results
+          .filter((r) => !r.isNiche)
+          .map((r) => (
+            <span
+              key={r.id}
+              className={`px-2 py-1 rounded-full font-bold ${
+                r.preference === "love"
+                  ? "bg-red-50 text-love-deep"
+                  : "bg-gray-100 text-hate"
+              }`}
+            >
+              {r.emoji} {r.name}
+            </span>
+          ))}
       </div>
+      {results.some((r) => r.isNiche) && (
+        <div className="mt-2 flex flex-wrap justify-center gap-2 text-xs">
+          {results
+            .filter((r) => r.isNiche)
+            .map((r) => (
+              <span
+                key={r.id}
+                className={`px-2 py-1 rounded-full font-bold border ${
+                  r.preference === "love"
+                    ? "border-love-deep text-love-deep bg-white"
+                    : "border-hate text-hate bg-white"
+                }`}
+              >
+                {r.emoji} {r.name}
+              </span>
+            ))}
+        </div>
+      )}
 
       {/* Action buttons */}
       <div className="mt-6 flex flex-col gap-3 w-full max-w-xs">
@@ -267,6 +302,13 @@ export default function ResultScreen() {
           onClick={reset}
         >
           もう一度遊ぶ
+        </motion.button>
+        <motion.button
+          className="btn-purun bg-solo text-white w-full text-center"
+          whileTap={{ scale: 0.95 }}
+          onClick={() => setPhase("drilldown")}
+        >
+          もっと詳しく追加する！
         </motion.button>
       </div>
 

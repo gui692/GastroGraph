@@ -15,6 +15,7 @@ export interface FoodResult {
   preference: "love" | "hate";
   context: "solo" | "party" | "never" | "tolerate";
   rating: number; // Elo rating for battle
+  isNiche?: boolean;
 }
 
 export type Phase =
@@ -22,4 +23,5 @@ export type Phase =
   | "swipe"
   | "context"
   | "battle"
-  | "result";
+  | "result"
+  | "drilldown";
