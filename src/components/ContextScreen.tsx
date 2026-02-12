@@ -1,9 +1,98 @@
 "use client";
 
-import { useMemo } from "react";
-import { motion, AnimatePresence } from "framer-motion";
+import { useMemo, useCallback, useState } from "react";
+import {
+  motion,
+  AnimatePresence,
+  useMotionValue,
+  useTransform,
+  animate,
+  PanInfo,
+} from "framer-motion";
 import { useGameStore } from "@/lib/store";
 import { FOODS } from "@/lib/foods";
+
+const SWIPE_THRESHOLD = 80;
+
+function ContextCard({
+  emoji,
+  name,
+  isLove,
+  leftLabel,
+  rightLabel,
+  onSwipe,
+}: {
+  emoji: string;
+  name: string;
+  isLove: boolean;
+  leftLabel: string;
+  rightLabel: string;
+  onSwipe: (dir: "left" | "right") => void;
+}) {
+  const x = useMotionValue(0);
+  const rotate = useTransform(x, [-200, 200], [-20, 20]);
+  const rightOpacity = useTransform(x, [0, 100], [0, 1]);
+  const leftOpacity = useTransform(x, [-100, 0], [1, 0]);
+
+  const handleDragEnd = useCallback(
+    (_: unknown, info: PanInfo) => {
+      if (info.offset.x > SWIPE_THRESHOLD) {
+        animate(x, 500, { duration: 0.3 });
+        setTimeout(() => onSwipe("right"), 200);
+      } else if (info.offset.x < -SWIPE_THRESHOLD) {
+        animate(x, -500, { duration: 0.3 });
+        setTimeout(() => onSwipe("left"), 200);
+      } else {
+        animate(x, 0, { type: "spring", stiffness: 500, damping: 30 });
+      }
+    },
+    [x, onSwipe]
+  );
+
+  return (
+    <motion.div
+      className="card-food w-64 h-80 flex flex-col items-center justify-center cursor-grab active:cursor-grabbing relative"
+      style={{ x, rotate }}
+      drag="x"
+      dragConstraints={{ left: 0, right: 0 }}
+      dragElastic={0.9}
+      onDragEnd={handleDragEnd}
+    >
+      {/* Right label indicator */}
+      <motion.div
+        className={`absolute top-5 right-5 font-extrabold text-lg border-2 rounded-xl px-3 py-1 -rotate-12 ${
+          isLove
+            ? "text-party border-party"
+            : "text-gray-400 border-gray-400"
+        }`}
+        style={{ opacity: rightOpacity }}
+      >
+        {rightLabel}
+      </motion.div>
+      {/* Left label indicator */}
+      <motion.div
+        className={`absolute top-5 left-5 font-extrabold text-lg border-2 rounded-xl px-3 py-1 rotate-12 ${
+          isLove
+            ? "text-solo border-solo"
+            : "text-gray-400 border-gray-400"
+        }`}
+        style={{ opacity: leftOpacity }}
+      >
+        {leftLabel}
+      </motion.div>
+
+      <span className="text-7xl mb-3">{emoji}</span>
+      <span className="text-lg font-bold text-gray-700">{name}</span>
+      <span
+        className={`mt-2 text-xs font-bold px-3 py-1 rounded-full ${
+          isLove ? "bg-red-50 text-love-deep" : "bg-gray-100 text-hate"
+        }`}
+      >
+        {isLove ? "LOVE" : "NOPE"}
+      </span>
+    </motion.div>
+  );
+}
 
 export default function ContextScreen() {
   const {
@@ -11,9 +100,9 @@ export default function ContextScreen() {
     contextPendingHated,
     lovedIds,
     setContext,
-    setPhase,
     initBattle,
   } = useGameStore();
+  const [exiting, setExiting] = useState(false);
 
   const allPending = useMemo(
     () => [...contextPendingLoved, ...contextPendingHated],
@@ -24,23 +113,26 @@ export default function ContextScreen() {
   const food = FOODS.find((f) => f.id === currentId);
   const isLove = currentId ? lovedIds.includes(currentId) : false;
 
-  const handleChoice = (choice: "left" | "right") => {
-    if (!currentId) return;
+  const handleSwipe = useCallback(
+    (dir: "left" | "right") => {
+      if (exiting || !currentId) return;
+      setExiting(true);
 
-    if (isLove) {
-      setContext(currentId, choice === "left" ? "solo" : "party");
-    } else {
-      setContext(currentId, choice === "left" ? "never" : "tolerate");
-    }
+      if (isLove) {
+        setContext(currentId, dir === "left" ? "solo" : "party");
+      } else {
+        setContext(currentId, dir === "left" ? "never" : "tolerate");
+      }
 
-    // Check if done
-    if (allPending.length <= 1) {
-      // Proceed to battle
       setTimeout(() => {
-        initBattle();
-      }, 300);
-    }
-  };
+        setExiting(false);
+        if (allPending.length <= 1) {
+          setTimeout(() => initBattle(), 100);
+        }
+      }, 100);
+    },
+    [exiting, currentId, isLove, setContext, allPending.length, initBattle]
+  );
 
   if (!food) {
     initBattle();
@@ -51,6 +143,9 @@ export default function ContextScreen() {
     useGameStore.getState().lovedIds.length +
     useGameStore.getState().hatedIds.length;
   const done = total - allPending.length;
+
+  const leftLabel = isLove ? "一人で" : "絶対無理";
+  const rightLabel = isLove ? "みんなで" : "付き合い";
 
   return (
     <motion.div
@@ -71,74 +166,39 @@ export default function ContextScreen() {
         <div className="h-1.5 bg-gray-200 rounded-full overflow-hidden">
           <motion.div
             className="h-full bg-solo rounded-full"
-            animate={{
-              width: `${(done / total) * 100}%`,
-            }}
+            animate={{ width: `${(done / total) * 100}%` }}
             transition={{ duration: 0.3 }}
           />
         </div>
       </div>
 
-      <AnimatePresence mode="wait">
-        <motion.div
-          key={currentId}
-          className="flex flex-col items-center"
-          initial={{ opacity: 0, scale: 0.8 }}
-          animate={{ opacity: 1, scale: 1 }}
-          exit={{ opacity: 0, scale: 0.8 }}
-          transition={{ type: "spring", stiffness: 300, damping: 25 }}
-        >
-          {/* Food card */}
-          <div className="card-food w-56 h-56 flex flex-col items-center justify-center mb-8">
-            <span className="text-7xl mb-3">{food.emoji}</span>
-            <span className="text-lg font-bold text-gray-700">
-              {food.name}
-            </span>
-            <span
-              className={`mt-2 text-xs font-bold px-3 py-1 rounded-full ${
-                isLove
-                  ? "bg-red-50 text-love-deep"
-                  : "bg-gray-100 text-hate"
-              }`}
-            >
-              {isLove ? "LOVE" : "NOPE"}
-            </span>
-          </div>
+      {/* Question */}
+      <p className="text-base font-bold text-gray-600 mb-6 text-center">
+        {isLove ? "これ、どう食べたい？" : "これ、どのくらい無理？"}
+      </p>
 
-          {/* Question */}
-          <p className="text-base font-bold text-gray-600 mb-6 text-center">
-            {isLove
-              ? "これ、どう食べたい？"
-              : "これ、どのくらい無理？"}
-          </p>
+      {/* Swipeable card */}
+      <div className="relative w-64 h-80">
+        <AnimatePresence mode="wait">
+          {!exiting && (
+            <ContextCard
+              key={currentId}
+              emoji={food.emoji}
+              name={food.name}
+              isLove={isLove}
+              leftLabel={leftLabel}
+              rightLabel={rightLabel}
+              onSwipe={handleSwipe}
+            />
+          )}
+        </AnimatePresence>
+      </div>
 
-          {/* Choices */}
-          <div className="flex gap-4 w-full max-w-xs">
-            <motion.button
-              className={`btn-purun flex-1 text-sm ${
-                isLove
-                  ? "bg-mint-light text-solo border-2 border-solo"
-                  : "bg-gray-100 text-gray-500 border-2 border-gray-300"
-              }`}
-              whileTap={{ scale: 0.93 }}
-              onClick={() => handleChoice("left")}
-            >
-              {isLove ? "一人で食う" : "絶対無理"}
-            </motion.button>
-            <motion.button
-              className={`btn-purun flex-1 text-sm ${
-                isLove
-                  ? "bg-orange-light text-party border-2 border-party"
-                  : "bg-gray-100 text-gray-500 border-2 border-gray-300"
-              }`}
-              whileTap={{ scale: 0.93 }}
-              onClick={() => handleChoice("right")}
-            >
-              {isLove ? "みんなで食う" : "付き合いなら"}
-            </motion.button>
-          </div>
-        </motion.div>
-      </AnimatePresence>
+      {/* Hint */}
+      <div className="mt-10 flex items-center gap-8 text-sm text-gray-400">
+        <span>👈 {isLove ? "一人で食う" : "絶対無理"}</span>
+        <span>{isLove ? "みんなで食う" : "付き合いなら"} 👉</span>
+      </div>
     </motion.div>
   );
 }
