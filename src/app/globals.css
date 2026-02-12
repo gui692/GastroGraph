@@ -1,26 +1,67 @@
+@import url('https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@400;700;800&display=swap');
 @import "tailwindcss";
 
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  --background: #FAFAFA;
+  --foreground: #333333;
+  --love: #FF7F7F;
+  --love-deep: #FF6B6B;
+  --hate: #B0B0B0;
+  --solo: #7ECEC1;
+  --party: #FF9F43;
+  --accent-pink: #FF8A80;
+  --accent-coral: #FF6F61;
 }
 
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+  --color-love: #FF7F7F;
+  --color-love-deep: #FF6B6B;
+  --color-hate: #B0B0B0;
+  --color-solo: #7ECEC1;
+  --color-party: #FF9F43;
+  --color-pink: #FF8A80;
+  --color-coral: #FF6F61;
+  --color-cream: #FFF8F0;
+  --color-mint-light: #E8F8F5;
+  --color-orange-light: #FFF3E0;
 }
 
 body {
   background: var(--background);
   color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  font-family: 'M PLUS Rounded 1c', sans-serif;
+  overscroll-behavior: none;
+  -webkit-tap-highlight-color: transparent;
+  user-select: none;
+  max-width: 100vw;
+  overflow-x: hidden;
+}
+
+/* Soft button style */
+.btn-purun {
+  border-radius: 9999px;
+  padding: 14px 32px;
+  font-weight: 700;
+  font-size: 1.1rem;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.08), 0 2px 6px rgba(0, 0, 0, 0.04);
+  transition: transform 0.15s ease, box-shadow 0.15s ease;
+}
+
+.btn-purun:active {
+  transform: scale(0.96);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.06);
+}
+
+/* Card style */
+.card-food {
+  border-radius: 20px;
+  box-shadow: 0 8px 30px rgba(0, 0, 0, 0.08);
+  background: white;
+}
+
+/* Hide scrollbar */
+::-webkit-scrollbar {
+  display: none;
 }
